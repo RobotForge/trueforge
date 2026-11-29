@@ -24,7 +24,8 @@ import { defineRailway, github, group, postgres, project, redis, service } from 
 
 export default defineRailway(_ctx => {
   const db = postgres('Postgres');
-  const cache = redis('Redis');
+  // railwayapp/redis:8.2 has no docker-entrypoint.sh, which Railway's Redis start command runs.
+  const cache = redis('Redis', { image: 'redis:8.2' });
 
   const app = service('trueforge', {
     // Deploys from this repository's default branch. Forks: change owner/repo
