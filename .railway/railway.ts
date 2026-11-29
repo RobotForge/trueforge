@@ -1,3 +1,5 @@
+// theLab copy of TrueForge's .railway/railway.ts with OIDC login turned on.
+// Copy this file over .railway/railway.ts in your fork of truefoundry/trueforge.
 /**
  * Railway Infrastructure as Code for TrueForge hosted mode.
  *
@@ -7,7 +9,7 @@
  *   railway init --name trueforge   # or: railway link
  *   railway config plan
  *   railway config apply
- *   # Shared TRUEFORGE_API_KEY once (Project Settings → Shared Variables), then
+ *   # Shared TRUEFORGE_API_KEY once (Project Settings â†’ Shared Variables), then
  *   # re-apply or redeploy so both services pick it up. Example value:
  *   #   openssl rand -hex 32
  *   railway domain                  # public URL for the trueforge service
@@ -27,8 +29,9 @@ export default defineRailway(_ctx => {
   const app = service('trueforge', {
     // Deploys from this repository's default branch. Forks: change owner/repo
     // (and optionally branch) to build your own copy.
-    source: github('truefoundry/trueforge'),
-    // Pin the root from-source Dockerfile (not Dockerfile.dev — that path was removed).
+    // Deploy from YOUR fork so upgrades are deliberate: change to github('<you>/trueforge').
+    source: github('RobotForge/trueforge'),
+    // Pin the root from-source Dockerfile (not Dockerfile.dev â€” that path was removed).
     build: { dockerfilePath: 'Dockerfile' },
     healthcheck: '/healthz',
     healthcheckTimeout: 300,
@@ -51,13 +54,16 @@ export default defineRailway(_ctx => {
       // Optional OIDC (login off until these are set). Create matching *shared*
       // variables on the Railway environment, uncomment, then `railway config apply`.
       //
-      // OIDC_ISSUER_URL: _ctx.shared.OIDC_ISSUER_URL,
-      // OIDC_CLIENT_ID: _ctx.shared.OIDC_CLIENT_ID,
-      // OIDC_CLIENT_SECRET: _ctx.shared.OIDC_CLIENT_SECRET,
-      // OIDC_USER_REFERENCE_CLAIM: 'email',
-      // OIDC_SCOPES: 'openid,profile,email',
-      // OIDC_USER_ROLE_CLAIM: 'email',
-      // OIDC_ADMIN_ROLE_VALUE: 'you@example.com',
+      OIDC_ISSUER_URL: _ctx.shared.OIDC_ISSUER_URL,
+      OIDC_CLIENT_ID: _ctx.shared.OIDC_CLIENT_ID,
+      OIDC_CLIENT_SECRET: _ctx.shared.OIDC_CLIENT_SECRET,
+      OIDC_USER_REFERENCE_CLAIM: 'email',
+      OIDC_SCOPES: 'openid,profile,email',
+      OIDC_USER_ROLE_CLAIM: 'email',
+      // Only this account gets admin (models, settings). The service user stays a normal user.
+      OIDC_ADMIN_ROLE_VALUE: _ctx.shared.OIDC_ADMIN_ROLE_VALUE,
+      // Only these accounts can sign in at all (comma-separated): you + the theLab service user.
+      OIDC_ALLOWED_EMAILS: _ctx.shared.OIDC_ALLOWED_EMAILS,
     },
   });
 
@@ -66,7 +72,8 @@ export default defineRailway(_ctx => {
   // It talks to Postgres and hands due runs to the app over Railway's private
   // network (SERVER_URL); it needs no public domain or healthcheck.
   const controller = service('trueforge-controller', {
-    source: github('truefoundry/trueforge'),
+    // Deploy from YOUR fork so upgrades are deliberate: change to github('<you>/trueforge').
+    source: github('RobotForge/trueforge'),
     build: { dockerfilePath: 'Dockerfile' },
     startCommand: 'node dist/controller-main.js',
     replicas: 1,
