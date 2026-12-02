@@ -10,6 +10,7 @@ import {
   type ThemeConfig,
 } from '@truefoundry/trueforge-ui';
 import {
+  createHarnessAgentSessionsServer,
   createTrueForgeClient,
   getCapabilities,
   listModels,
@@ -32,6 +33,9 @@ import { withSentryRootSpan } from './sentryFetch';
 const POSTHOG_API_KEY = import.meta.env.VITE_POSTHOG_API_KEY;
 const POSTHOG_HOST = import.meta.env.VITE_POSTHOG_HOST ?? 'https://us.i.posthog.com';
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
+// theLab: new chats start as this saved agent (its instructions, model and connectors), so users
+// never have to pick an agent. Set VITE_DEFAULT_AGENT_NAME to "" to restore the blank draft.
+const DEFAULT_AGENT_NAME = import.meta.env.VITE_DEFAULT_AGENT_NAME ?? 'thelab';
 
 if (SENTRY_DSN) {
   Sentry.init({
@@ -157,6 +161,27 @@ export function App() {
             },
           });
           return;
+        }
+        if (DEFAULT_AGENT_NAME) {
+          try {
+            const page = await bootClient.agents.list({ limit: 1, agentName: DEFAULT_AGENT_NAME });
+            const agent = page.data.find(a => a.name === DEFAULT_AGENT_NAME);
+            if (agent) {
+              const { agentSpec } = await createHarnessAgentSessionsServer({ client: bootClient }).getAgent({
+                agentId: agent.id,
+              });
+              if (state.cancelled) {
+                return;
+              }
+              setBoot({
+                status: 'ready',
+                defaultAgentSpec: { ...agentSpec, config: { ...agentSpec.config, ...sandboxConfig } },
+              });
+              return;
+            }
+          } catch {
+            // Fall back to the blank draft below.
+          }
         }
         const defaultReasoningEffort = resolveReasoningEffort(first.properties.reasoningEfforts, undefined);
         setBoot({
